@@ -595,7 +595,7 @@ LEGEND_ROWS = [
     ("system_layer", 32, "Layer activator", "Tinted key is the one you hold to reach this layer."),
     ("alpha_layer", 9, "Transparent", "Empty key falls through to the layer below."),
     ("apps_layer", 9, "Disabled", "Crossed out key does nothing."),
-    ("polemak", 23, "Striped", "Different than in Colemak DH."),
+    ("polemak", 23, "Striped", "Different than in Colemak DH.\nSystem layer: different than on alpha layer."),
 ]
 
 
@@ -613,6 +613,18 @@ def polemak_keys(km: Keymap) -> list[Key]:
         else:
             keys.append(Key())
     return keys
+
+
+def stripe_system_differences(km: Keymap, keys: list[Key]) -> list[Key]:
+    """Stripe the left-half system layer shortcuts that are more than CMD plus
+    the alpha layer key in the same place: another key or an extra modifier."""
+    system, alpha = km.layer("system_layer"), km.layer("alpha_layer")
+    return [
+        replace(k, striped=True)
+        if SLOTS[i].x < MIRROR_X and system[i].tap.startswith("CMD+") and system[i].tap != f"CMD+{alpha[i].tap}"
+        else k
+        for i, k in enumerate(keys)
+    ]
 
 
 def layer_key(km: Keymap, layer: str, i: int) -> Key:
@@ -678,6 +690,8 @@ def main() -> None:
             jobs.append((name, polemak_keys(km)))
             continue
         keys = label_sides([to_key(pk) for pk in km.layer(name)])
+        if name == "system_layer":
+            keys = stripe_system_differences(km, keys)
         # Tint every key that is held to bring this layer up.
         for _, i in km.activating_chain(name):
             keys[i] = replace(keys[i], bg=HELD_BG)
